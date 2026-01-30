@@ -13,15 +13,17 @@
  */
 
 describe('index.js', () => {
-  it('should be import/require-able', () => {
-    let configImportable = true;
-    try {
-      // eslint-disable-next-line global-require -- require is part of the test
-      require('..');
-    } catch (error) {
-      configImportable = false;
-    }
+  it('should be importable and export a flat config array', async () => {
+    const config = await import('../index.js');
+    expect(config.default).toBeDefined();
+    expect(Array.isArray(config.default)).toBe(true);
+    expect(config.default.length).toBeGreaterThan(0);
+  });
 
-    expect(configImportable).toBe(true);
+  it('should have named configuration objects', async () => {
+    const config = await import('../index.js');
+    const namedConfigs = config.default.filter((c) => c.name);
+    expect(namedConfigs.length).toBeGreaterThan(0);
+    expect(namedConfigs.some((c) => c.name === 'eslint-config-amex/base')).toBe(true);
   });
 });

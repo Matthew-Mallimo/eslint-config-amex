@@ -12,10 +12,18 @@
  * the License.
  */
 
-const path = require('path');
-const util = require('util');
-const exec = util.promisify(require('child_process').exec);
+import path from 'path';
+import util from 'util';
+import { exec as execCallback } from 'child_process';
+import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
+import { jest } from '@jest/globals';
+
+const require = createRequire(import.meta.url);
 const packageJson = require('../package.json');
+
+const exec = util.promisify(execCallback);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 jest.setTimeout(10000);
 
@@ -34,5 +42,21 @@ describe('package.json', () => {
 
   it('should have the same eslint version in devDependencies as in peerDependencies', () => {
     expect(packageJson.devDependencies.eslint).toEqual(packageJson.peerDependencies.eslint);
+  });
+
+  it('should be an ESM package', () => {
+    expect(packageJson.type).toBe('module');
+  });
+
+  it('should have exports defined', () => {
+    expect(packageJson.exports).toBeDefined();
+    expect(packageJson.exports['.']).toBe('./index.js');
+    expect(packageJson.exports['./test']).toBe('./test.js');
+    expect(packageJson.exports['./prettier']).toBe('./prettier/index.js');
+    expect(packageJson.exports['./prettier/test']).toBe('./prettier/test.js');
+  });
+
+  it('should require Node.js 18.18.0 or higher', () => {
+    expect(packageJson.engines.node).toBe('>=18.18.0');
   });
 });

@@ -12,16 +12,19 @@
  * the License.
  */
 
-describe('prettier.js', () => {
-  it('should be import/require-able', () => {
-    let configImportable = true;
-    try {
-      // eslint-disable-next-line global-require -- require is part of the test
-      require('../../prettier/test');
-    } catch {
-      configImportable = false;
-    }
+describe('prettier/test.js', () => {
+  it('should be importable and export a flat config array', async () => {
+    const config = await import('../../prettier/test.js');
+    expect(config.default).toBeDefined();
+    expect(Array.isArray(config.default)).toBe(true);
+    expect(config.default.length).toBeGreaterThan(0);
+  });
 
-    expect(configImportable).toBe(true);
+  it('should have test-specific configuration', async () => {
+    const config = await import('../../prettier/test.js');
+    const testConfig = config.default.find((c) => c.name === 'eslint-config-amex/prettier/test');
+    expect(testConfig).toBeDefined();
+    expect(testConfig.rules).toBeDefined();
+    expect(testConfig.rules['jest/no-disabled-tests']).toBe('error');
   });
 });

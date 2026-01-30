@@ -12,16 +12,19 @@
  * the License.
  */
 
-describe('prettier.js', () => {
-  it('should be import/require-able', () => {
-    let configImportable = true;
-    try {
-      // eslint-disable-next-line global-require -- require is part of the test
-      require('../../prettier/index');
-    } catch {
-      configImportable = false;
-    }
+describe('prettier/index.js', () => {
+  it('should be importable and export a flat config array', async () => {
+    const config = await import('../../prettier/index.js');
+    expect(config.default).toBeDefined();
+    expect(Array.isArray(config.default)).toBe(true);
+    expect(config.default.length).toBeGreaterThan(0);
+  });
 
-    expect(configImportable).toBe(true);
+  it('should include prettier plugin configuration', async () => {
+    const config = await import('../../prettier/index.js');
+    const prettierConfig = config.default.find(
+      (c) => c.plugins && c.plugins.prettier
+    );
+    expect(prettierConfig).toBeDefined();
   });
 });
