@@ -12,6 +12,21 @@
  * the License.
  */
 
+import js from '@eslint/js';
+import globals from 'globals';
+import reactPlugin from 'eslint-plugin-react';
+import reactHooksPlugin from 'eslint-plugin-react-hooks';
+import jsxA11yPlugin from 'eslint-plugin-jsx-a11y';
+import importXPlugin from 'eslint-plugin-import-x';
+import unicornPlugin from 'eslint-plugin-unicorn';
+import markdownPlugin from 'eslint-plugin-markdown';
+import eslintCommentsPlugin from '@eslint-community/eslint-plugin-eslint-comments';
+import inclusiveLanguagePlugin from 'eslint-plugin-inclusive-language';
+import youDontNeedLodashPlugin from 'eslint-plugin-you-dont-need-lodash-underscore';
+import { fixupPluginRules } from '@eslint/compat';
+
+import airbnbRules from './configs/airbnb-rules.js';
+
 const forbiddenModules = [
   // want to restrict create-react-class usage within our modules
   'create-react-class',
@@ -19,307 +34,481 @@ const forbiddenModules = [
   { name: 'moment/moment', message: "Import only from 'moment' instead." },
 ];
 
-module.exports = {
-  parser: '@babel/eslint-parser',
-  parserOptions: {
-    ecmaVersion: 2020,
-    sourceType: 'module',
-    ecmaFeatures: {
-      jsx: true,
-    },
-    requireConfigFile: false,
-  },
-  extends: [...[
-    'eslint-config-airbnb',
-    './unicorn',
-  ].map(require.resolve),
-  // aid maintainability of eslint directives (usually overrides)
-  'plugin:eslint-comments/recommended',
-  // Helpful rules for writing React
-  'plugin:react/recommended',
-  // Use native JS instead of lodash
-  'plugin:you-dont-need-lodash-underscore/compatible',
-  ],
-  env: {
-    browser: true,
-    node: true,
-    // we are using optional chaining and nullish coalescing
-    es2020: true,
-  },
-  settings: {
-    // the src folder can be used as the resource root for imports
-    'import/resolver': {
-      node: {
-        paths: ['src'],
-      },
-    },
-  },
-  plugins: [
-    'eslint-comments',
-    'import',
-    'inclusive-language',
-    'jsx-a11y',
-    'markdown',
-    'react',
-    'react-hooks',
-    'you-dont-need-lodash-underscore',
-  ],
-  rules: {
-    // open a PR per rule change
+/**
+ * Unicorn rules - updated for v56+
+ * Rule renames and removals from v47 -> v56:
+ * - unicorn/import-index: REMOVED
+ * - unicorn/no-array-instanceof -> unicorn/no-instanceof-array
+ * - unicorn/prefer-event-key -> unicorn/prefer-keyboard-event-key
+ * - unicorn/prefer-dataset: REMOVED
+ * - unicorn/prefer-node-append -> unicorn/prefer-dom-node-append
+ * - unicorn/prefer-node-remove -> unicorn/prefer-dom-node-remove
+ * - unicorn/prefer-flat-map -> unicorn/prefer-array-flat-map (now enabled)
+ * - unicorn/prefer-replace-all -> unicorn/prefer-string-replace-all (now enabled)
+ * - unicorn/prefer-includes: now enabled (IE no longer supported)
+ */
+const unicornRules = {
+  // Improve regexes by making them shorter, consistent, and safer
+  'unicorn/better-regex': 'error',
 
-    // record why the directive is seen to be justified
-    'eslint-comments/require-description': ['error', { ignore: ['eslint-enable'] }],
-    // remove out of date directives, ensure the directive is used where it should be
-    'eslint-comments/no-unused-disable': ['error'],
+  // Enforce passing a message value when throwing a built-in error
+  'unicorn/error-message': 'error',
 
-    // Simplifies code and reduces bugs
-    // https://eslint.org/docs/rules/no-lonely-if
-    'no-lonely-if': ['error'],
+  // Require escape sequences to use uppercase values
+  'unicorn/escape-case': 'error',
 
-    // Reduces careless typo mistakes
-    // https://eslint.org/docs/rules/no-return-assign
-    'no-return-assign': ['error'],
+  // Add expiration conditions to TODO comments
+  'unicorn/expiring-todo-comments': 'error',
 
-    // Spreading is better than complex Object.assign
-    // https://eslint.org/docs/rules/prefer-object-spread
-    'prefer-object-spread': ['error'],
+  // Enforce explicitly comparing the length property of a value
+  'unicorn/explicit-length-check': 'error',
 
-    // This catches typos that end up being bitwise operators
-    // https://eslint.org/docs/rules/no-bitwise
-    'no-bitwise': ['error'],
+  // Enforce the use of new for all builtins, except String, Number and Boolean
+  'unicorn/new-for-builtins': 'error',
 
-    // https://github.com/facebook/jsx/issues/23
-    // The future is that props given with no value will work like object shorthand
-    // notation instead of evaluating to true.
-    // Currently our rules forbid adding a value of true, which will
-    // add more refactoring for us in the future.
-    // Requiring true to be set as the value will help future-proof our code.
-    'react/jsx-boolean-value': ['error', 'always'],
+  // Enforce specifying rules to disable in eslint-disable comments
+  'unicorn/no-abusive-eslint-disable': 'error',
 
-    // Expand the acceptable boolean names to include
-    // "is", "has", "can", "show" and "hide", as well as "show" and "hide" on their own
-    // https://github.com/yannickcr/eslint-plugin-react/blob/v7.19.0/docs/rules/boolean-prop-naming.md
-    'react/boolean-prop-naming': [
-      'error',
-      {
-        propTypeNames: ['bool', 'mutuallyExclusiveTrueProps'],
-        rule: '^((is|has|can|show|hide|should)[A-Z]([A-Za-z0-9]?)+|(show|hide))',
-      },
-    ],
+  // Require Array.isArray() instead of instanceof Array (renamed from no-array-instanceof)
+  'unicorn/no-instanceof-array': 'error',
 
-    // don't require trailing commas for multi-line function calls
-    // airbnb config assumes you're transpiling with https://npmjs.com/babel-preset-airbnb
-    // which includes trailing function commas.
-    // https://github.com/eslint/eslint/issues/7571#issuecomment-259538272
-    // This makes life harder if you're linting bin files that aren't transpiled
-    // or have the trailing function (ES2017 proposal) config set.
-    // This is bad as that adds friction to linting all files, which is desired.
-    'comma-dangle': ['error', {
-      arrays: 'always-multiline',
-      objects: 'always-multiline',
-      imports: 'always-multiline',
-      exports: 'always-multiline',
-      functions: 'never',
-    }],
+  // Do not use leading/trailing space between console.log parameters
+  'unicorn/no-console-spaces': 'error',
 
-    // airbnb defaults to a maximum cyclomatic complexity of 11
-    complexity: ['error'],
+  // Do not use a for loop that can be replaced with a for-of loop
+  'unicorn/no-for-loop': 'error',
 
-    // This rule forces anchor tags to include an "href" attribute; however,
-    // the Link component uses the "to" attribute instead. To prevent this
-    // from causing linter errors, the below configuration specifies that
-    // for Link components, the "to" attribute is also acceptable.
-    'jsx-a11y/anchor-is-valid': ['error', {
-      components: ['Link'],
-      specialLink: ['to'],
-    }],
+  // Enforce the use of Unicode escapes instead of hexadecimal escapes
+  'unicorn/no-hex-escape': 'error',
 
-    // This rule has been deprecated by jsx-a11y as of version 6.1.0
-    // As we are past this version, and per the recommendations of the dev team,
-    // we should turn this rule off.
-    // https://github.com/evcohen/eslint-plugin-jsx-a11y/issues/455#issuecomment-403359963
-    'jsx-a11y/label-has-for': 'off',
+  // Disallow identifiers starting with new or class
+  'unicorn/no-keyword-prefix': 'off',
 
-    // Nesting controls inside of label has poor support in assistive technologies,
-    // instead enforce separate tags with an htmlFor on the label.
-    // https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/blob/main/docs/rules/label-has-associated-control.md
-    'jsx-a11y/label-has-associated-control': ['error', {
-      assert: 'htmlFor',
-    }],
+  // Disallow nested ternary expressions
+  'unicorn/no-nested-ternary': 'error',
+  // Improved by 'unicorn/no-nested-ternary'
+  'no-nested-ternary': 'off',
 
-    // this rule isn't ready yet
-    // arrow functions are forced to put the return values on a new line, rather than inline
-    // with the argument and fat arrow itself, which is awkward syntax
-    // this rule, when "fixing" code will then cause problems with the max-length rule
-    // https://github.com/airbnb/javascript/issues/1584#issuecomment-335676788
-    'function-paren-newline': 'off',
+  // Enforce the use of Buffer.from() and Buffer.alloc() instead of the deprecated new Buffer()
+  'unicorn/no-new-buffer': 'error',
 
-    // restrict certain modules from being used
-    'no-restricted-modules': ['error', { paths: forbiddenModules }],
-    'no-restricted-imports': ['error', { paths: forbiddenModules }],
+  // Disallow process.exit()
+  'unicorn/no-process-exit': 'error',
 
-    // Functions that take many positional arguments can be difficult to work
-    // with and produce less maintainable APIs. When more than three arguments
-    // are needed, named arguments should be used.
-    'max-params': ['error', 3],
+  // Uses safe-regex to disallow potentially catastrophic exponential-time regular expressions
+  'unicorn/no-unsafe-regex': 'error',
 
-    // When an anonymous function is the default export of a module, your stack traces
-    // and performance profiles become littered with Anoynmous functions which aren't
-    // helpful with debugging.
-    'import/no-anonymous-default-export': ['error', {
-      allowArray: true,
-      allowLiteral: true,
-      allowObject: true,
-    }],
+  // Disallow number literals with zero fractions or dangling dots
+  'unicorn/no-zero-fractions': 'error',
 
-    // Don't enforce specific function type for components
-    // https://github.com/yannickcr/eslint-plugin-react/blob/v7.19.0/docs/rules/function-component-definition.md
-    'react/function-component-definition': 'off',
+  // Enforce proper case for numeric literals
+  'unicorn/number-literal-case': 'error',
 
-    // React hooks were introduced in 16.8.0 and have two restrictions that are addressed
-    // with this rule:
-    // 1. Hooks must be called from React functions
-    // 2. Hooks can only be called from the top level and not within loops, conditions,
-    // or nested functions
-    // https://reactjs.org/docs/hooks-rules.html#eslint-plugin
-    'react-hooks/rules-of-hooks': 'error',
-    // https://github.com/facebook/react/issues/14920
-    'react-hooks/exhaustive-deps': 'warn',
+  // Prefer .addEventListener() and .removeEventListener() over on-functions
+  'unicorn/prefer-add-event-listener': 'error',
 
-    // Forbid the use of extraneous packages
-    'import/no-extraneous-dependencies': ['error', {
-      devDependencies: [
-        // base list from airbnb config + typescript extensions
-        'test/**', // tape, common npm pattern
-        'tests/**', // also common npm pattern
-        'spec/**', // mocha, rspec-like pattern
-        '**/__tests__/**', // jest pattern
-        '**/__mocks__/**', // jest pattern
-        'test.{js,jsx,ts,tsx}', // repos with a single test file
-        'test-*.{js,jsx,ts,tsx}', // repos with multiple top-level test files
-        '**/*{.,_}{test,spec}.{js,jsx,ts,tsx}', // tests where the extension or filename suffix denotes that it is a test
-        '**/jest.config.js', // jest config
-        '**/jest.setup.js', // jest setup
-        '**/vue.config.js', // vue-cli config
-        '**/webpack.config.js', // webpack config
-        '**/webpack.config.*.js', // webpack config
-        '**/rollup.config.js', // rollup config
-        '**/rollup.config.*.js', // rollup config
-        '**/gulpfile.js', // gulp config
-        '**/gulpfile.*.js', // gulp config
-        '**/Gruntfile{,.js}', // grunt config
-        '**/protractor.conf.js', // protractor config
-        '**/protractor.conf.*.js', // protractor config
+  // Prefer KeyboardEvent#key over KeyboardEvent#keyCode (renamed from prefer-event-key)
+  'unicorn/prefer-keyboard-event-key': 'error',
 
-        // additional paths used only in development
-        'dev.*.js', // developer config
-        'mock{,s}/**', // parrot mocks
-        '**/vite.config.{ts,js}', // vite config
-        '**/vitest.config.{ts,js}', // vitest config
-      ],
-      optionalDependencies: false,
-    }],
+  // Prefer .flatMap() over .map().flat() (renamed from prefer-flat-map, now enabled for Node 12+)
+  'unicorn/prefer-array-flat-map': 'error',
 
-    // File with one export should be no different than a file
-    // with two  exports from the consumer side
-    // https://github.com/benmosher/eslint-plugin-import/blob/v2.20.1/docs/rules/prefer-default-export.md
-    'import/prefer-default-export': 'off',
+  // Prefer .includes() over .indexOf() (now enabled - IE no longer supported)
+  'unicorn/prefer-includes': 'error',
 
-    // React fragment syntax requires Babel 7.x but this preset needs to still support Babel 6.x
-    'react/jsx-fragments': 'off',
+  // Prefer modern DOM APIs
+  'unicorn/prefer-modern-dom-apis': 'error',
 
-    // This rule restricts the use of parentheses to only where they are necessary.
-    'no-extra-parens': 'error',
+  // Prefer negative index over .length - index
+  'unicorn/prefer-negative-index': 'error',
 
-    // Disabling this rule until this is resolved https://github.com/yannickcr/eslint-plugin-react/issues/1848
-    // at the moment the fix makes the code look messy and at times unreadable
-    'react/jsx-one-expression-per-line': 'off',
+  // Prefer Node#append() over Node#appendChild() (renamed from prefer-node-append)
+  'unicorn/prefer-dom-node-append': 'error',
 
-    // reduces the unnecessary boilerplate of explicitly setting props to `undefined`
-    // prevent false-confidence for those less experienced with how default props work
-    'react/require-default-props': 'off',
+  // Prefer childNode.remove() over parentNode.removeChild() (renamed from prefer-node-remove)
+  'unicorn/prefer-dom-node-remove': 'error',
 
-    // encourage the use of inclusive language
-    /* eslint-disable inclusive-language/use-inclusive-words
-    -- The following config lists noninclusive words: */
-    'inclusive-language/use-inclusive-words': [
-      'warn',
-      {
-        words: [
-          {
-            word: 'blacklist',
-            suggestions: ['blocklist', 'denylist', 'deny', 'block', 'unapproved'],
-          },
-          {
-            word: 'whitelist',
-            suggestions: ['allowlist', 'passlist', 'allow', 'permit', 'approved'],
-          },
-          {
-            word: 'master',
-            suggestions: ['main', 'primary', 'host', 'leader'],
-          },
-          {
-            word: 'slave',
-            suggestions: ['secondary', 'replica', 'client', 'follower'],
-          },
-        ],
-        lintStrings: true,
-      },
-    ],
-    /* eslint-enable inclusive-language/use-inclusive-words -- Check for noninclusive words */
+  // Prefer Number static properties over global ones
+  'unicorn/prefer-number-properties': 'error',
 
-    // https://eslint.org/docs/rules/max-len
-    'max-len': [
-      // Options from airbnb https://github.com/airbnb/javascript/blob/d8cb404da74c302506f91e5928f30cc75109e74d/packages/eslint-config-airbnb-base/rules/style.js#L198-L205
-      'error',
-      100,
-      2,
-      {
-        ignoreUrls: true,
-        ignoreComments: false,
-        ignoreRegExpLiterals: true,
-        ignoreStrings: true,
-        ignoreTemplateLiterals: true,
-        // Options we want to override
-        // Ignore comments that contain described eslint ignores, as these are often very long
-        ignorePattern: '^\\s*// eslint-disable-next-line.*?--',
-      },
-    ],
-  },
-  overrides: [
-    {
-      // use the markdown processor for all .md files
-      files: ['**/*.{md,mkdn,mdown,markdown}'],
-      processor: 'markdown/markdown',
-    },
-    {
-      // ```js -fenced code blocks inside .md files
-      // Certain rules need to be disabled when we are linting markdown files,
-      // since they will often be snippets in documentation that cannot be run on
-      // their own.
-      files: ['**/*.{md,mkdn,mdown,markdown}/*.{js,javascript,jsx,node}'],
-      rules: {
-        'no-unused-expressions': 0,
-        'no-unused-vars': 0,
-        'no-undef': 0,
-        'react/jsx-no-undef': 0,
-        'import/extensions': 0,
-        'import/no-unresolved': 0,
-        'import/prefer-default-export': 0,
-        'import/no-extraneous-dependencies': 0,
-        'react/react-in-jsx-scope': 0,
-        'react/jsx-filename-extension': 0,
-        'react/prop-types': 0,
-        'react/require-default-props': 0,
-      },
-    },
-    {
-      files: ['**/*.jsx'],
-      rules: {
-        // It is common to comment JSX during normal development, so 'warn' is least disruptive
-        // https://eslint.org/docs/rules/spaced-comment
-        'spaced-comment': 'warn',
-      },
-    },
-  ],
+  // Prefer .querySelector() over .getElementById()
+  'unicorn/prefer-query-selector': 'error',
+
+  // Prefer Reflect.apply() over Function#apply()
+  'unicorn/prefer-reflect-apply': 'error',
+
+  // Prefer String#replaceAll() over regex with global flag (renamed, now enabled for Node 15+)
+  'unicorn/prefer-string-replace-all': 'error',
+
+  // Prefer the spread operator over Array.from()
+  'unicorn/prefer-spread': 'error',
+
+  // Prefer String#startsWith() & String#endsWith()
+  'unicorn/prefer-starts-ends-with': 'error',
+
+  // Prefer String#slice() over String#substr() and String#substring()
+  'unicorn/prefer-string-slice': 'error',
+
+  // Prefer .textContent over .innerText
+  'unicorn/prefer-text-content': 'error',
+
+  // Prefer String#trimStart() / String#trimEnd() over trimLeft() / trimRight()
+  'unicorn/prefer-trim-start-end': 'error',
+
+  // Enforce throwing TypeError in type checking conditions
+  'unicorn/prefer-type-error': 'error',
+
+  // Require new when throwing an error
+  'unicorn/throw-new-error': 'error',
 };
+
+/**
+ * Import-x rules (replacing eslint-plugin-import)
+ */
+const importRules = {
+  // Ensure imports point to a file/module that can be resolved
+  'import-x/no-unresolved': ['error', { commonjs: true, caseSensitive: true }],
+
+  // Ensure named imports correspond to a named export in the remote file
+  'import-x/named': 'error',
+
+  // Ensure a default export is present, given a default import
+  'import-x/default': 'off',
+
+  // Ensure imported namespaces contain dereferenced properties as they are dereferenced
+  'import-x/namespace': 'off',
+
+  // Forbid require() calls with expressions
+  'import-x/no-dynamic-require': 'error',
+
+  // Prevent importing the submodules of other modules
+  'import-x/no-internal-modules': 'off',
+
+  // Forbid webpack loader syntax in imports
+  'import-x/no-webpack-loader-syntax': 'error',
+
+  // Forbid a module from importing itself
+  'import-x/no-self-import': 'error',
+
+  // Forbid cyclical dependencies between modules
+  'import-x/no-cycle': ['error', { maxDepth: '∞' }],
+
+  // Ensures that there are no useless path segments
+  'import-x/no-useless-path-segments': ['error', { commonjs: true }],
+
+  // Forbid importing modules from parent directories
+  'import-x/no-relative-parent-imports': 'off',
+
+  // Ensure all imports appear before other statements
+  'import-x/first': 'error',
+
+  // Ensure all exports appear after other statements
+  'import-x/exports-last': 'off',
+
+  // Report repeated import of the same module in multiple places
+  'import-x/no-duplicates': 'error',
+
+  // Forbid namespace (a.k.a. "wildcard" *) imports
+  'import-x/no-namespace': 'off',
+
+  // Ensure consistent use of file extension within the import path
+  // ESM requires extensions, so we now require them for js/mjs/jsx
+  'import-x/extensions': ['error', 'ignorePackages', {
+    js: 'always',
+    mjs: 'always',
+    jsx: 'always',
+  }],
+
+  // Enforce a convention in module import order
+  'import-x/order': ['error', {
+    groups: [['builtin', 'external', 'internal']],
+  }],
+
+  // Require a newline after the last import/require in a group
+  'import-x/newline-after-import': 'error',
+
+  // Forbid unassigned imports
+  'import-x/no-unassigned-import': 'off',
+
+  // Forbid named default exports
+  'import-x/no-named-default': 'error',
+
+  // Reports if a module's default export is unnamed
+  'import-x/no-anonymous-default-export': ['error', {
+    allowArray: true,
+    allowLiteral: true,
+    allowObject: true,
+  }],
+
+  // Prefer named exports to be grouped together in a single export declaration
+  'import-x/group-exports': 'off',
+
+  // Forbid default exports
+  'import-x/no-default-export': 'off',
+
+  // Forbid named exports
+  'import-x/no-named-export': 'off',
+
+  // Forbid AMD require and define calls
+  'import-x/no-amd': 'error',
+
+  // Forbid CommonJS require calls and module.exports or exports.*
+  'import-x/no-commonjs': 'off',
+
+  // Forbid Node.js builtin modules
+  'import-x/no-nodejs-modules': 'off',
+
+  // Forbid the use of extraneous packages
+  'import-x/no-extraneous-dependencies': ['error', {
+    devDependencies: [
+      // base list from airbnb config + typescript extensions
+      'test/**', // tape, common npm pattern
+      'tests/**', // also common npm pattern
+      'spec/**', // mocha, rspec-like pattern
+      '**/__tests__/**', // jest pattern
+      '**/__mocks__/**', // jest pattern
+      'test.{js,jsx,ts,tsx}', // repos with a single test file
+      'test-*.{js,jsx,ts,tsx}', // repos with multiple top-level test files
+      '**/*{.,_}{test,spec}.{js,jsx,ts,tsx}', // tests where the extension or filename suffix denotes that it is a test
+      '**/jest.config.js', // jest config
+      '**/jest.setup.js', // jest setup
+      '**/vue.config.js', // vue-cli config
+      '**/webpack.config.js', // webpack config
+      '**/webpack.config.*.js', // webpack config
+      '**/rollup.config.js', // rollup config
+      '**/rollup.config.*.js', // rollup config
+      '**/gulpfile.js', // gulp config
+      '**/gulpfile.*.js', // gulp config
+      '**/Gruntfile{,.js}', // grunt config
+      '**/protractor.conf.js', // protractor config
+      '**/protractor.conf.*.js', // protractor config
+      // additional paths used only in development
+      'dev.*.js', // developer config
+      'mock{,s}/**', // parrot mocks
+      '**/vite.config.{ts,js}', // vite config
+      '**/vitest.config.{ts,js}', // vitest config
+      '**/eslint.config.{js,mjs,cjs}', // eslint flat config
+    ],
+    optionalDependencies: false,
+  }],
+
+  // Forbid the use of mutable exports with var or let
+  'import-x/no-mutable-exports': 'error',
+
+  // Report potentially ambiguous parse goal
+  'import-x/unambiguous': 'off',
+
+  // Report modules without exports or individual exports not being statically imported
+  'import-x/no-unused-modules': 'off',
+
+  // Forbid import of modules using absolute paths
+  'import-x/no-absolute-path': 'error',
+
+  // Prefer default export when module exports a single name
+  'import-x/prefer-default-export': 'off',
+
+  // Forbid empty named import blocks
+  'import-x/no-empty-named-blocks': 'error',
+};
+
+/**
+ * Main eslint-config-amex configuration
+ */
+export default [
+  // Base recommended rules from ESLint
+  js.configs.recommended,
+
+  // React recommended configuration
+  reactPlugin.configs.flat.recommended,
+  reactPlugin.configs.flat['jsx-runtime'],
+
+  // JSX accessibility recommended configuration
+  jsxA11yPlugin.flatConfigs.recommended,
+
+  // Import-x recommended configuration
+  importXPlugin.flatConfigs.recommended,
+
+  // Main configuration
+  {
+    name: 'eslint-config-amex/base',
+    files: ['**/*.{js,jsx,mjs,cjs}'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+        ...globals.es2021,
+      },
+      parserOptions: {
+        ecmaFeatures: {
+          jsx: true,
+        },
+      },
+    },
+    plugins: {
+      'eslint-comments': eslintCommentsPlugin,
+      'inclusive-language': fixupPluginRules(inclusiveLanguagePlugin),
+      'you-dont-need-lodash-underscore': fixupPluginRules(youDontNeedLodashPlugin),
+      unicorn: unicornPlugin,
+      'react-hooks': reactHooksPlugin,
+    },
+    settings: {
+      // React version detection
+      react: {
+        version: 'detect',
+      },
+      // the src folder can be used as the resource root for imports
+      'import-x/resolver': {
+        node: {
+          paths: ['src'],
+          extensions: ['.js', '.jsx', '.mjs', '.cjs'],
+        },
+      },
+    },
+    rules: {
+      // Spread Airbnb base rules
+      ...airbnbRules,
+
+      // Spread Unicorn rules
+      ...unicornRules,
+
+      // Spread Import rules
+      ...importRules,
+
+      // ESLint comments rules
+      'eslint-comments/require-description': ['error', { ignore: ['eslint-enable'] }],
+      'eslint-comments/no-unused-disable': 'error',
+      'eslint-comments/disable-enable-pair': ['error', { allowWholeFile: true }],
+      'eslint-comments/no-aggregating-enable': 'error',
+      'eslint-comments/no-duplicate-disable': 'error',
+      'eslint-comments/no-unlimited-disable': 'error',
+
+      // React hooks rules
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+
+      // eslint-config-amex custom rules
+
+      // Simplifies code and reduces bugs
+      'no-lonely-if': 'error',
+
+      // Reduces careless typo mistakes (already in airbnb but with specific value)
+      'no-return-assign': ['error', 'always'],
+
+      // Spreading is better than complex Object.assign
+      'prefer-object-spread': 'error',
+
+      // This catches typos that end up being bitwise operators
+      'no-bitwise': 'error',
+
+      // Require true to be set as the value to help future-proof our code
+      'react/jsx-boolean-value': ['error', 'always'],
+
+      // Expand the acceptable boolean names
+      'react/boolean-prop-naming': [
+        'error',
+        {
+          propTypeNames: ['bool', 'mutuallyExclusiveTrueProps'],
+          rule: '^((is|has|can|show|hide|should)[A-Z]([A-Za-z0-9]?)+|(show|hide))',
+        },
+      ],
+
+      // airbnb defaults to a maximum cyclomatic complexity of 11
+      complexity: ['error'],
+
+      // Allow Link component with "to" attribute
+      'jsx-a11y/anchor-is-valid': ['error', {
+        components: ['Link'],
+        specialLink: ['to'],
+      }],
+
+      // Nesting controls inside of label has poor support in assistive technologies
+      'jsx-a11y/label-has-associated-control': ['error', {
+        assert: 'htmlFor',
+      }],
+
+      // restrict certain modules from being used
+      'no-restricted-imports': ['error', { paths: forbiddenModules }],
+
+      // Functions that take many positional arguments should use named arguments
+      'max-params': ['error', 3],
+
+      // Don't enforce specific function type for components
+      'react/function-component-definition': 'off',
+
+      // File with one export should be no different than a file with two exports
+      'import-x/prefer-default-export': 'off',
+
+      // React fragment syntax requires Babel 7.x
+      'react/jsx-fragments': 'off',
+
+      // Disabling until jsx-one-expression-per-line issue is resolved
+      'react/jsx-one-expression-per-line': 'off',
+
+      // Reduces unnecessary boilerplate of explicitly setting props to undefined
+      'react/require-default-props': 'off',
+
+      // encourage the use of inclusive language
+      /* eslint-disable inclusive-language/use-inclusive-words -- The following config lists noninclusive words: */
+      'inclusive-language/use-inclusive-words': [
+        'warn',
+        {
+          words: [
+            {
+              word: 'blacklist',
+              suggestions: ['blocklist', 'denylist', 'deny', 'block', 'unapproved'],
+            },
+            {
+              word: 'whitelist',
+              suggestions: ['allowlist', 'passlist', 'allow', 'permit', 'approved'],
+            },
+            {
+              word: 'master',
+              suggestions: ['main', 'primary', 'host', 'leader'],
+            },
+            {
+              word: 'slave',
+              suggestions: ['secondary', 'replica', 'client', 'follower'],
+            },
+          ],
+          lintStrings: true,
+        },
+      ],
+      /* eslint-enable inclusive-language/use-inclusive-words -- Check for noninclusive words */
+
+      // Use native JS instead of lodash
+      ...youDontNeedLodashPlugin.configs.compatible.rules,
+    },
+  },
+
+  // Markdown support configuration
+  {
+    name: 'eslint-config-amex/markdown',
+    files: ['**/*.{md,mkdn,mdown,markdown}'],
+    plugins: {
+      markdown: markdownPlugin,
+    },
+    processor: 'markdown/markdown',
+  },
+
+  // Markdown code blocks configuration
+  {
+    name: 'eslint-config-amex/markdown-codeblocks',
+    files: ['**/*.{md,mkdn,mdown,markdown}/*.{js,javascript,jsx,node}'],
+    rules: {
+      'no-unused-expressions': 'off',
+      'no-unused-vars': 'off',
+      'no-undef': 'off',
+      'react/jsx-no-undef': 'off',
+      'import-x/extensions': 'off',
+      'import-x/no-unresolved': 'off',
+      'import-x/prefer-default-export': 'off',
+      'import-x/no-extraneous-dependencies': 'off',
+      'react/react-in-jsx-scope': 'off',
+      'react/jsx-filename-extension': 'off',
+      'react/prop-types': 'off',
+      'react/require-default-props': 'off',
+    },
+  },
+];

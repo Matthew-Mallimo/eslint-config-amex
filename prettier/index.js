@@ -12,14 +12,18 @@
  * the License.
  */
 
-module.exports = {
-  extends: [...[
-    '../index',
-  ].map(require.resolve),
-  'plugin:prettier/recommended',
-  'prettier',
-  ],
-  plugins: [
-    'prettier',
-  ],
-};
+import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
+
+import baseConfig from '../index.js';
+
+/**
+ * ESLint configuration with Prettier integration.
+ * Extends the base eslint-config-amex configuration with Prettier formatting.
+ */
+export default [
+  // Spread the base configuration
+  ...baseConfig,
+
+  // Prettier recommended configuration (includes eslint-config-prettier)
+  eslintPluginPrettierRecommended,
+];

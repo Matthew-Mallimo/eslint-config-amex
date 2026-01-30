@@ -12,16 +12,37 @@
  * the License.
  */
 
-describe('unicorn.js', () => {
-  it('should be import/require-able', () => {
-    let configImportable = true;
-    try {
-      // eslint-disable-next-line global-require -- require is part of the test
-      require('../unicorn');
-    } catch (error) {
-      configImportable = false;
-    }
+describe('unicorn rules (merged into index.js)', () => {
+  it('should have unicorn rules defined in the main config', async () => {
+    const config = await import('../index.js');
+    const mainConfig = config.default.find((c) => c.name === 'eslint-config-amex/base');
+    expect(mainConfig).toBeDefined();
+    expect(mainConfig.rules).toBeDefined();
 
-    expect(configImportable).toBe(true);
+    // Check for updated unicorn rules (renamed from v47 to v56)
+    expect(mainConfig.rules['unicorn/no-instanceof-array']).toBe('error');
+    expect(mainConfig.rules['unicorn/prefer-keyboard-event-key']).toBe('error');
+    expect(mainConfig.rules['unicorn/prefer-dom-node-append']).toBe('error');
+    expect(mainConfig.rules['unicorn/prefer-dom-node-remove']).toBe('error');
+
+    // Check for newly enabled rules
+    expect(mainConfig.rules['unicorn/prefer-array-flat-map']).toBe('error');
+    expect(mainConfig.rules['unicorn/prefer-includes']).toBe('error');
+    expect(mainConfig.rules['unicorn/prefer-string-replace-all']).toBe('error');
+  });
+
+  it('should not have removed/deprecated unicorn rules', async () => {
+    const config = await import('../index.js');
+    const mainConfig = config.default.find((c) => c.name === 'eslint-config-amex/base');
+
+    // These rules were removed in unicorn v56
+    expect(mainConfig.rules['unicorn/import-index']).toBeUndefined();
+    expect(mainConfig.rules['unicorn/prefer-dataset']).toBeUndefined();
+    expect(mainConfig.rules['unicorn/no-array-instanceof']).toBeUndefined();
+    expect(mainConfig.rules['unicorn/prefer-event-key']).toBeUndefined();
+    expect(mainConfig.rules['unicorn/prefer-node-append']).toBeUndefined();
+    expect(mainConfig.rules['unicorn/prefer-node-remove']).toBeUndefined();
+    expect(mainConfig.rules['unicorn/prefer-flat-map']).toBeUndefined();
+    expect(mainConfig.rules['unicorn/prefer-replace-all']).toBeUndefined();
   });
 });

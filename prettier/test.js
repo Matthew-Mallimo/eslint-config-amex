@@ -12,40 +12,57 @@
  * the License.
  */
 
-module.exports = {
-  extends: [...[
-    './index',
-  ].map(require.resolve),
-  'plugin:jest/recommended',
-  'plugin:jest-dom/recommended',
-  ],
-  env: {
-    'jest/globals': true,
-  },
-  plugins: [
-    'jest',
-    'jest-dom',
-  ],
-  globals: {
-    jest: true,
-  },
-  rules: {
-    // open a PR per rule change
+import globals from 'globals';
+import jestPlugin from 'eslint-plugin-jest';
+import jestDomPlugin from 'eslint-plugin-jest-dom';
 
-    // the way jest mocking works sometimes requires requiring within scope of each test
-    'global-require': 'warn',
-    // skipped tests can lead to false build successes
-    'jest/no-disabled-tests': 'error',
-    // forces you to remove .only from tests by raising error whenever you are using that feature.
-    'jest/no-focused-tests': 'error',
-    // disallows having tests with identical name
-    'jest/no-identical-title': 'error',
-    // disallows large snapshots (default 50 line threshold)
-    'jest/no-large-snapshots': 'error',
-    // prop spreading is very useful in tests for specs that including variations of the same
-    // props repeatedly
-    'react/jsx-props-no-spreading': 0,
-    // this conflicts with co-located tests
-    'unicorn/import-index': 'off',
+import prettierConfig from './index.js';
+
+/**
+ * ESLint configuration for test files with Prettier integration.
+ * Extends the prettier eslint-config-amex configuration with Jest-specific rules.
+ */
+export default [
+  // Spread the prettier configuration
+  ...prettierConfig,
+
+  // Jest plugin recommended configuration
+  jestPlugin.configs['flat/recommended'],
+
+  // Jest DOM plugin recommended configuration
+  jestDomPlugin.configs['flat/recommended'],
+
+  // Test-specific configuration
+  {
+    name: 'eslint-config-amex/prettier/test',
+    files: ['**/*.{js,jsx,mjs,cjs}'],
+    languageOptions: {
+      globals: {
+        ...globals.jest,
+        jest: true,
+      },
+    },
+    rules: {
+      // open a PR per rule change
+
+      // the way jest mocking works sometimes requires requiring within scope of each test
+      'global-require': 'warn',
+
+      // skipped tests can lead to false build successes
+      'jest/no-disabled-tests': 'error',
+
+      // forces you to remove .only from tests by raising error whenever you are using that feature
+      'jest/no-focused-tests': 'error',
+
+      // disallows having tests with identical name
+      'jest/no-identical-title': 'error',
+
+      // disallows large snapshots (default 50 line threshold)
+      'jest/no-large-snapshots': 'error',
+
+      // prop spreading is very useful in tests for specs that including variations of the same
+      // props repeatedly
+      'react/jsx-props-no-spreading': 'off',
+    },
   },
-};
+];
