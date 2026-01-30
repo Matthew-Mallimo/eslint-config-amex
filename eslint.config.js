@@ -25,6 +25,7 @@ export default [
       'node_modules/**',
       'coverage/**',
       'test-results/**',
+      'MIGRATION.md',
     ],
   },
 
